@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMSDI — AI Model Project Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07080b;
+    --bg-alt:#0e1117;
+    --bg-alt2:#12161f;
+    --ink:#f2f1ec;
+    --muted:#818898;
+    --muted-dim:#4b515f;
+    --accent:#ff4b3e;
+    --accent-dim:#7a2b26;
+    --ice:#38e6d1;
+    --ice-dim:#134943;
+    --warn:#ffb020;
+    --line:rgba(242,241,236,0.08);
+    --line-strong:rgba(242,241,236,0.16);
+    --grid: 'JetBrains Mono', monospace;
+    --disp: 'Anton', sans-serif;
+    --body: 'Space Grotesk', sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent);color:#0a0a0a;}
+
+  /* subtle noise / grid backdrop */
+  .bg-grid{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(242,241,236,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(242,241,236,0.035) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, black 30%, transparent 80%);
+  }
+
+  /* progress bar */
+  .progress{
+    position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--ice));
+    width:0%;z-index:1000;box-shadow:0 0 12px var(--accent);
+    transition:width .08s linear;
+  }
+
+  /* nav */
+  nav.topnav{
+    position:fixed;top:0;left:0;right:0;z-index:900;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px 40px;
+    mix-blend-mode:normal;
+    pointer-events:none;
+  }
+  nav.topnav .brand{
+    font-family:var(--grid);font-size:12px;letter-spacing:.18em;color:var(--muted);
+    display:flex;align-items:center;gap:10px;pointer-events:auto;
+  }
+  nav.topnav .brand .dot{width:7px;height:7px;border-radius:50%;background:var(--ice);box-shadow:0 0 8px var(--ice);animation:pulse 2s infinite;}
+  nav.topnav .status{
+    font-family:var(--grid);font-size:11px;letter-spacing:.14em;color:var(--muted);
+    display:flex;gap:8px;align-items:center;pointer-events:auto;
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  /* side dot nav */
+  .sidenav{
+    position:fixed;right:28px;top:50%;transform:translateY(-50%);
+    z-index:900;display:flex;flex-direction:column;gap:16px;
+  }
+  .sidenav button{
+    width:9px;height:9px;border-radius:50%;border:1px solid var(--line-strong);
+    background:transparent;cursor:pointer;transition:all .3s ease;padding:0;
+  }
+  .sidenav button.active{background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px var(--accent);transform:scale(1.3);}
+  .sidenav button:hover{border-color:var(--ice);}
+  @media (max-width:780px){.sidenav{display:none;}}
+
+  section{position:relative;z-index:1;}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    padding:120px 24px 60px;position:relative;overflow:hidden;
+    perspective:1400px;
+  }
+  .hero .eyebrow{
+    font-family:var(--grid);font-size:12px;letter-spacing:.3em;color:var(--ice);text-transform:uppercase;
+    margin-bottom:22px;opacity:0;animation:fadeUp .8s ease forwards .2s;
+  }
+  .hero-figure{
+    position:relative;width:min(560px,80vw);aspect-ratio:1/1;margin:8px auto 4px;
+    transform-style:preserve-3d;
+  }
+  .ring{position:absolute;inset:0;border-radius:50%;border:1px solid var(--line);}
+  .ring.r1{inset:0;animation:spin 40s linear infinite;border-color:rgba(56,230,209,0.18);}
+  .ring.r2{inset:36px;animation:spin 60s linear infinite reverse;border-color:rgba(255,75,62,0.18);}
+  .ring.r3{inset:70px;border-style:dashed;animation:spin 90s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .gauge-wrap{position:absolute;inset:56px;display:flex;align-items:center;justify-content:center;}
+  .gauge-wrap svg{width:100%;height:100%;overflow:visible;}
+  .gauge-track{fill:none;stroke:var(--line);stroke-width:3;}
+  .gauge-fill{fill:none;stroke:url(#gaugeGrad);stroke-width:3;stroke-linecap:round;
+    stroke-dasharray:704; stroke-dashoffset:704; transition:stroke-dashoffset 1.8s cubic-bezier(.16,.84,.44,1);}
+  .gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+  .gauge-center .num{font-family:var(--disp);font-size:clamp(56px,9vw,96px);line-height:.9;letter-spacing:.01em;
+    background:linear-gradient(180deg,#fff, #b9beca);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .gauge-center .num .pct{font-size:.4em;vertical-align:super;color:var(--ice);-webkit-text-fill-color:var(--ice);}
+  .gauge-center .lbl{font-family:var(--grid);font-size:11px;letter-spacing:.25em;color:var(--muted);margin-top:10px;text-transform:uppercase;}
+
+  .masthead{
+    font-family:var(--disp);font-weight:400;
+    font-size:clamp(44px,9vw,120px);
+    text-align:center;line-height:.95;letter-spacing:.02em;
+    text-transform:uppercase;
+    background:linear-gradient(180deg,#fff,#b9beca);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    opacity:0;animation:fadeUp .8s ease forwards .05s;
+  }
+  .masthead-sub{
+    font-family:var(--body);color:var(--muted);font-size:15px;text-align:center;
+    max-width:620px;margin:14px auto 8px;line-height:1.7;
+    opacity:0;animation:fadeUp .8s ease forwards .15s;
+  }
+  .masthead-sub span{color:var(--ice);font-weight:600;}
+  .model-heading{
+    font-family:var(--disp);font-weight:400;
+    font-size:clamp(30px,5.4vw,64px);
+    text-align:center;line-height:1.02;letter-spacing:.01em;
+    margin-top:28px;text-transform:uppercase;
+    opacity:0;animation:fadeUp .8s ease forwards .4s;
+  }
+  .model-heading span{color:var(--muted-dim);}
+  .hero p.sub{
+    font-family:var(--body);color:var(--muted);max-width:560px;text-align:center;margin-top:16px;font-size:15px;line-height:1.6;
+    opacity:0;animation:fadeUp .8s ease forwards .55s;
+  }
+  .hero .tagrow{
+    display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:28px;
+    opacity:0;animation:fadeUp .8s ease forwards .7s;
+  }
+  .tag{
+    font-family:var(--grid);font-size:11px;letter-spacing:.08em;color:var(--ink);
+    border:1px solid var(--line-strong);padding:7px 14px;border-radius:999px;background:rgba(255,255,255,0.02);
+  }
+  .tag b{color:var(--ice);font-weight:600;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+  .scrollcue{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);
+    font-family:var(--grid);font-size:10px;letter-spacing:.2em;color:var(--muted-dim);
+    display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .scrollcue .line{width:1px;height:36px;background:linear-gradient(var(--muted-dim),transparent);animation:cue 1.8s ease infinite;}
+  @keyframes cue{0%{opacity:0;transform:scaleY(.3);transform-origin:top;}50%{opacity:1;transform:scaleY(1);}100%{opacity:0;transform:scaleY(.3);transform-origin:bottom;}}
+
+  /* ---------- section shell ---------- */
+  .shell{max-width:1180px;margin:0 auto;padding:140px 32px;}
+  .shell.tight{padding-top:100px;padding-bottom:100px;}
+  .head{margin-bottom:56px;}
+  .head .eyebrow{font-family:var(--grid);font-size:12px;letter-spacing:.28em;color:var(--ice);text-transform:uppercase;margin-bottom:14px;display:block;}
+  .head h2{font-family:var(--disp);font-weight:400;font-size:clamp(28px,4.4vw,48px);text-transform:uppercase;line-height:1.05;letter-spacing:.01em;}
+  .head p{color:var(--muted);max-width:640px;margin-top:16px;line-height:1.7;font-size:15px;}
+
+  .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease, transform .8s ease;}
+  .reveal.in{opacity:1;transform:translateY(0);}
+
+  /* ---------- OVERVIEW STAT STRIP ---------- */
+  .stat-strip{
+    display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);
+  }
+  .stat-strip .cell{padding:26px 22px;border-right:1px solid var(--line);}
+  .stat-strip .cell:last-child{border-right:none;}
+  .stat-strip .cell .k{font-family:var(--grid);font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+  .stat-strip .cell .v{font-family:var(--body);font-weight:600;font-size:16px;color:var(--ink);}
+  .stat-strip .cell .v.mono{font-family:var(--grid);}
+  .stat-strip .cell .v.status{display:flex;align-items:center;gap:8px;color:#7be89a;}
+  .stat-strip .cell .v.status::before{content:'';width:8px;height:8px;border-radius:50%;background:#7be89a;box-shadow:0 0 8px #7be89a;}
+  @media (max-width:900px){.stat-strip{grid-template-columns:repeat(2,1fr);}.stat-strip .cell:nth-child(2n){border-right:none;}}
+
+  /* ---------- GAUGES ---------- */
+  .gauge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;}
+  @media (max-width:900px){.gauge-grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:560px){.gauge-grid{grid-template-columns:1fr;}}
+  .gcard{
+    border:1px solid var(--line);border-radius:16px;padding:30px 24px;text-align:center;
+    background:linear-gradient(180deg,rgba(255,255,255,0.025),rgba(255,255,255,0));
+    transition:border-color .3s ease, transform .3s ease;
+  }
+  .gcard:hover{border-color:var(--line-strong);transform:translateY(-4px);}
+  .gcard svg{width:120px;height:120px;}
+  .gcard .gname{font-family:var(--grid);font-size:11px;letter-spacing:.14em;color:var(--muted);margin-top:14px;text-transform:uppercase;}
+  .gcard .gval{font-family:var(--disp);font-size:30px;margin-top:4px;color:var(--ink);}
+
+  /* ---------- METRICS GRID (3D tilt cards) ---------- */
+  .metric-groups{display:flex;flex-direction:column;gap:44px;}
+  .group-label{font-family:var(--grid);font-size:11px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:12px;}
+  .group-label::after{content:'';flex:1;height:1px;background:var(--line);}
+  .metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  @media (max-width:900px){.metric-row{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:560px){.metric-row{grid-template-columns:1fr;}}
+  .mcard{
+    position:relative;border:1px solid var(--line);border-radius:12px;padding:20px 20px 18px;
+    background:var(--bg-alt);transform-style:preserve-3d;transition:border-color .25s ease, box-shadow .25s ease;
+    will-change:transform;
+  }
+  .mcard:hover{border-color:rgba(56,230,209,0.35);box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);}
+  .mcard .glare{position:absolute;inset:0;border-radius:12px;background:radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,0.08), transparent 60%);pointer-events:none;opacity:0;transition:opacity .3s ease;}
+  .mcard:hover .glare{opacity:1;}
+  .mcard .mname{font-family:var(--grid);font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+  .mcard .mval{font-family:var(--disp);font-size:28px;color:var(--ink);}
+  .mcard .mbar{height:3px;background:var(--line);border-radius:2px;margin-top:14px;overflow:hidden;}
+  .mcard .mbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--ice));width:0%;transition:width 1.2s cubic-bezier(.16,.84,.44,1);border-radius:2px;}
+
+  /* ---------- CONFUSION MATRIX ---------- */
+  .confusion-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;}
+  @media (max-width:900px){.confusion-wrap{grid-template-columns:1fr;}}
+  .cm-toggle{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;padding:4px;margin-bottom:26px;}
+  .cm-toggle button{
+    font-family:var(--grid);font-size:11px;letter-spacing:.1em;padding:8px 18px;border-radius:999px;border:none;
+    background:transparent;color:var(--muted);cursor:pointer;transition:all .25s ease;text-transform:uppercase;
+  }
+  .cm-toggle button.active{background:var(--ink);color:#0a0a0a;}
+  .cm-grid{display:grid;grid-template-columns:auto repeat(2,1fr);gap:6px;max-width:480px;}
+  .cm-grid .lbl-top, .cm-grid .lbl-side{font-family:var(--grid);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;}
+  .cm-grid .corner{}
+  .cm-cell{
+    aspect-ratio:1/1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:var(--bg-alt2);border:1px solid var(--line);transition:transform .25s ease, background .3s ease;cursor:default;
+  }
+  .cm-cell:hover{transform:scale(1.04);}
+  .cm-cell .n{font-family:var(--disp);font-size:clamp(24px,3vw,34px);}
+  .cm-cell .p{font-family:var(--grid);font-size:11px;color:var(--muted);margin-top:6px;}
+  .cm-cell.tp{background:linear-gradient(160deg, rgba(56,230,209,0.22), rgba(56,230,209,0.05));border-color:rgba(56,230,209,0.4);}
+  .cm-cell.tn{background:linear-gradient(160deg, rgba(56,230,209,0.14), rgba(56,230,209,0.03));border-color:rgba(56,230,209,0.25);}
+  .cm-cell.fp{background:linear-gradient(160deg, rgba(255,75,62,0.16), rgba(255,75,62,0.03));border-color:rgba(255,75,62,0.3);}
+  .cm-cell.fn{background:linear-gradient(160deg, rgba(255,75,62,0.22), rgba(255,75,62,0.05));border-color:rgba(255,75,62,0.4);}
+
+  .cm-stats{display:flex;flex-direction:column;gap:18px;}
+  .cm-stat{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:14px;}
+  .cm-stat .k{font-family:var(--body);font-size:14px;color:var(--muted);}
+  .cm-stat .v{font-family:var(--grid);font-size:18px;color:var(--ink);font-weight:600;}
+  .cm-note{font-size:13px;color:var(--muted-dim);margin-top:6px;line-height:1.6;}
+
+  /* ---------- CURVES ---------- */
+  .curve-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;}
+  @media (max-width:900px){.curve-grid{grid-template-columns:1fr;}}
+  .curve-card{border:1px solid var(--line);border-radius:16px;padding:26px 26px 18px;background:var(--bg-alt);}
+  .curve-card h3{font-family:var(--grid);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);margin-bottom:2px;}
+  .curve-card p{font-size:12.5px;color:var(--muted-dim);margin-bottom:14px;}
+  .curve-card svg{width:100%;height:auto;display:block;}
+  .curve-path{fill:none;stroke:var(--ice);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+  .curve-path.alt{stroke:var(--accent);}
+  .curve-ref{fill:none;stroke:var(--line-strong);stroke-width:1;stroke-dasharray:4 4;}
+  .curve-axis{stroke:var(--line);stroke-width:1;}
+  .curve-legend{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap;}
+  .curve-legend span{font-family:var(--grid);font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .curve-legend i{width:10px;height:2px;display:inline-block;background:var(--ice);}
+  .curve-legend i.alt{background:var(--accent);}
+  .curve-legend i.dash{background:transparent;border-top:1px dashed var(--line-strong);}
+
+  /* ---------- MODEL DETAIL ---------- */
+  .model-wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;}
+  @media (max-width:900px){.model-wrap{grid-template-columns:1fr;}}
+  .model-card{border:1px solid var(--line);border-radius:16px;padding:32px;background:linear-gradient(180deg,rgba(255,255,255,0.025),transparent);}
+  .model-card .algo{font-family:var(--disp);font-size:38px;color:var(--ink);margin-bottom:6px;}
+  .model-card .algo-sub{font-family:var(--grid);font-size:11px;color:var(--ice);letter-spacing:.14em;text-transform:uppercase;margin-bottom:26px;}
+  .kv{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--muted);}
+  .kv .v{font-family:var(--grid);color:var(--ink);text-align:right;max-width:60%;word-break:break-all;font-size:12.5px;}
+  .asset-box{background:var(--bg-alt2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-family:var(--grid);font-size:11px;color:var(--muted);margin-top:14px;word-break:break-all;line-height:1.7;}
+  .asset-box b{color:var(--ice);}
+
+  .iter-bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:20px;}
+  .iter-bars .b{flex:1;background:linear-gradient(180deg,var(--ice),var(--ice-dim));border-radius:3px 3px 0 0;opacity:.85;transform-origin:bottom;transform:scaleY(0);transition:transform .8s cubic-bezier(.16,.84,.44,1);}
+  .iter-bars .b:nth-child(21){background:linear-gradient(180deg,var(--accent),var(--accent-dim));opacity:1;}
+
+  /* ---------- FOOTER ---------- */
+  footer{padding:80px 32px 50px;border-top:1px solid var(--line);text-align:center;}
+  footer .fmark{font-family:var(--disp);font-size:20px;letter-spacing:.02em;margin-bottom:14px;}
+  footer p{font-family:var(--grid);font-size:11px;color:var(--muted-dim);letter-spacing:.06em;line-height:2;}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--muted-dim);border-radius:4px;}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="progress" id="progressBar"></div>
+
+<nav class="topnav">
+  <div class="brand"><span class="dot"></span> CMSDI · AI MODEL PROJECT</div>
+  <div class="status">RUN <span style="color:var(--ink)">upbeat_wall_snc14mwg</span></div>
+</nav>
+
+<div class="sidenav" id="sidenav">
+  <button data-target="#hero" class="active" title="Hero"></button>
+  <button data-target="#overview" title="Overview"></button>
+  <button data-target="#gauges" title="Telemetry"></button>
+  <button data-target="#metrics" title="Metrics"></button>
+  <button data-target="#confusion" title="Confusion Matrix"></button>
+  <button data-target="#curves" title="Curves"></button>
+  <button data-target="#model" title="Model"></button>
+</div>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="masthead">CMSDI</div>
+  <p class="masthead-sub">AI model project under the supervision of <span>Touseed Ahmed Abbasi</span>, by his student <span>Muhammad Ali</span></p>
+  <div class="eyebrow">AUTOMATED ML // CLASSIFICATION RUN</div>
+  <div class="hero-figure" id="heroFigure">
+    <div class="ring r1"></div>
+    <div class="ring r2"></div>
+    <div class="ring r3"></div>
+    <div class="gauge-wrap">
+      <svg viewBox="0 0 240 240">
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff4b3e"/>
+            <stop offset="100%" stop-color="#38e6d1"/>
+          </linearGradient>
+        </defs>
+        <circle class="gauge-track" cx="120" cy="120" r="112" stroke-dasharray="2 8" transform="rotate(-90 120 120)"/>
+        <circle class="gauge-fill" id="heroGaugeFill" cx="120" cy="120" r="112" transform="rotate(-90 120 120)"/>
+      </svg>
+    </div>
+    <div class="gauge-center">
+      <div class="num">81<span class="pct">.82%</span></div>
+      <div class="lbl">Model Accuracy</div>
+    </div>
+  </div>
+  <h2 class="model-heading">VotingEnsemble <span>/ / Best Model</span></h2>
+  <p class="sub">Automated ML selected a soft-voting ensemble of twenty-one child pipelines to classify Titanic passenger survival, trained and evaluated end-to-end in 26 minutes 41 seconds.</p>
+  <div class="tagrow">
+    <div class="tag">AUC WEIGHTED <b>0.87709</b></div>
+    <div class="tag">F1 WEIGHTED <b>0.81438</b></div>
+    <div class="tag">LOG LOSS <b>0.45526</b></div>
+    <div class="tag">STATUS <b>COMPLETED</b></div>
+  </div>
+  <div class="scrollcue"><span>SCROLL</span><div class="line"></div></div>
+</section>
+
+<!-- OVERVIEW -->
+<section id="overview" class="shell">
+  <div class="head reveal">
+    <span class="eyebrow">01 — Run Overview</span>
+    <h2>Race Control Summary</h2>
+    <p>Key parameters of the Automated ML experiment that produced this model, pulled from the run properties in Azure Machine Learning.</p>
+  </div>
+  <div class="stat-strip reveal">
+    <div class="cell"><div class="k">Experiment</div><div class="v">Default</div></div>
+    <div class="cell"><div class="k">Dataset</div><div class="v mono">TitanicAutoML:2</div></div>
+    <div class="cell"><div class="k">Created by</div><div class="v">Muhammad Ali Qadeer</div></div>
+    <div class="cell"><div class="k">Duration</div><div class="v mono">26m 40.75s</div></div>
+    <div class="cell"><div class="k">Status</div><div class="v status">Completed</div></div>
+  </div>
+</section>
+
+<!-- GAUGES -->
+<section id="gauges" class="shell tight">
+  <div class="head reveal">
+    <span class="eyebrow">02 — Telemetry</span>
+    <h2>Headline Metrics</h2>
+    <p>The six numbers that matter most for this classifier, rendered as instrument dials. Each ring fills to its measured value.</p>
+  </div>
+  <div class="gauge-grid" id="gaugeGrid">
+    <!-- injected by JS -->
+  </div>
+</section>
+
+<!-- METRICS GRID -->
+<section id="metrics" class="shell">
+  <div class="head reveal">
+    <span class="eyebrow">03 — Full Telemetry Log</span>
+    <h2>All 21 Metrics</h2>
+    <p>Complete metric readout from the AutoML run, grouped by metric family. Hover any card for a closer look.</p>
+  </div>
+  <div class="metric-groups" id="metricGroups"></div>
+</section>
+
+<!-- CONFUSION MATRIX -->
+<section id="confusion" class="shell tight">
+  <div class="head reveal">
+    <span class="eyebrow">04 — Prediction Accuracy</span>
+    <h2>Confusion Matrix</h2>
+    <p>891 held-out passengers, split by predicted vs. true survival label. 0 = did not survive, 1 = survived.</p>
+  </div>
+  <div class="confusion-wrap reveal">
+    <div>
+      <div class="cm-toggle">
+        <button class="active" data-mode="raw">Raw counts</button>
+        <button data-mode="norm">Row %</button>
+      </div>
+      <div class="cm-grid">
+        <div class="corner"></div>
+        <div class="lbl-top">Pred 0</div>
+        <div class="lbl-top">Pred 1</div>
+        <div class="lbl-side">True 0</div>
+        <div class="cm-cell tn" data-raw="497" data-pct="90.5%"><div class="n">497</div><div class="p">true negative</div></div>
+        <div class="cm-cell fp" data-raw="52" data-pct="9.5%"><div class="n">52</div><div class="p">false positive</div></div>
+        <div class="lbl-side">True 1</div>
+        <div class="cm-cell fn" data-raw="110" data-pct="32.2%"><div class="n">110</div><div class="p">false negative</div></div>
+        <div class="cm-cell tp" data-raw="232" data-pct="67.8%"><div class="n">232</div><div class="p">true positive</div></div>
+      </div>
+    </div>
+    <div class="cm-stats">
+      <div class="cm-stat"><span class="k">Total correct</span><span class="v">729 / 891</span></div>
+      <div class="cm-stat"><span class="k">Recall — class 0 (did not survive)</span><span class="v">90.52%</span></div>
+      <div class="cm-stat"><span class="k">Recall — class 1 (survived)</span><span class="v">67.84%</span></div>
+      <div class="cm-stat"><span class="k">Precision — class 0</span><span class="v">81.88%</span></div>
+      <div class="cm-stat"><span class="k">Precision — class 1</span><span class="v">81.69%</span></div>
+      <div class="cm-stat"><span class="k">Matthews correlation</span><span class="v">0.60794</span></div>
+      <p class="cm-note">The model is noticeably better at identifying passengers who did not survive than those who did — a common pattern on Titanic-style class-imbalanced data, and reflected in the gap between macro and weighted recall.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CURVES -->
+<section id="curves" class="shell tight">
+  <div class="head reveal">
+    <span class="eyebrow">05 — Evaluation Curves</span>
+    <h2>Shape of the Model</h2>
+    <p>Recreated from the run's evaluation charts to match this report's visual system — curves trace in as you scroll.</p>
+  </div>
+  <div class="curve-grid">
+    <div class="curve-card reveal">
+      <h3>ROC Curve</h3>
+      <p>AUC weighted 0.877 — strong separation above the random-chance diagonal.</p>
+      <svg viewBox="0 0 300 200" class="curve-svg">
+        <line class="curve-axis" x1="30" y1="10" x2="30" y2="170"/>
+        <line class="curve-axis" x1="30" y1="170" x2="290" y2="170"/>
+        <line class="curve-ref" x1="30" y1="170" x2="290" y2="10"/>
+        <path class="curve-path" data-draw d="M30,170 C60,60 90,35 130,25 C170,17 230,13 290,10"/>
+      </svg>
+      <div class="curve-legend"><span><i></i>Model</span><span><i class="dash"></i>Random</span></div>
+    </div>
+    <div class="curve-card reveal">
+      <h3>Precision–Recall Curve</h3>
+      <p>Precision holds near 0.9 through most of the recall range before falling off late.</p>
+      <svg viewBox="0 0 300 200" class="curve-svg">
+        <line class="curve-axis" x1="30" y1="10" x2="30" y2="170"/>
+        <line class="curve-axis" x1="30" y1="170" x2="290" y2="170"/>
+        <path class="curve-path alt" data-draw d="M30,20 C90,26 160,30 210,45 C240,58 260,90 280,150 C285,160 288,166 290,170"/>
+      </svg>
+      <div class="curve-legend"><span><i class="alt"></i>Model</span></div>
+    </div>
+    <div class="curve-card reveal">
+      <h3>Calibration Curve</h3>
+      <p>Predicted probabilities track the ideal diagonal closely, with mild scatter mid-range.</p>
+      <svg viewBox="0 0 300 200" class="curve-svg">
+        <line class="curve-axis" x1="30" y1="10" x2="30" y2="170"/>
+        <line class="curve-axis" x1="30" y1="170" x2="290" y2="170"/>
+        <line class="curve-ref" x1="30" y1="170" x2="290" y2="10"/>
+        <path class="curve-path" data-draw d="M30,170 L60,150 L85,140 L110,120 L140,105 L165,90 L190,72 L215,58 L245,35 L270,20 L290,10" stroke-dasharray="0" />
+        <g fill="#38e6d1" opacity="0.85">
+          <circle cx="70" cy="142" r="2.4"/><circle cx="95" cy="128" r="2.4"/><circle cx="120" cy="112" r="2.4"/>
+          <circle cx="150" cy="98" r="2.4"/><circle cx="175" cy="80" r="2.4"/><circle cx="205" cy="64" r="2.4"/>
+          <circle cx="230" cy="48" r="2.4"/><circle cx="255" cy="30" r="2.4"/>
+        </g>
+      </svg>
+      <div class="curve-legend"><span><i></i>Observed</span><span><i class="dash"></i>Ideal</span></div>
+    </div>
+    <div class="curve-card reveal">
+      <h3>Lift &amp; Cumulative Gains</h3>
+      <p>Top-decile lift near 1.8x random targeting, converging to 1 as the full population is scored.</p>
+      <svg viewBox="0 0 300 200" class="curve-svg">
+        <line class="curve-axis" x1="30" y1="10" x2="30" y2="170"/>
+        <line class="curve-axis" x1="30" y1="170" x2="290" y2="170"/>
+        <line class="curve-ref" x1="30" y1="170" x2="290" y2="10"/>
+        <path class="curve-path alt" data-draw d="M30,60 C50,30 65,25 90,35 C120,48 150,80 190,110 C225,135 260,155 290,170"/>
+        <path class="curve-path" data-draw d="M30,170 C90,100 150,60 220,32 C250,22 270,15 290,10" opacity="0.9"/>
+      </svg>
+      <div class="curve-legend"><span><i class="alt"></i>Lift</span><span><i></i>Cumulative gains</span><span><i class="dash"></i>Baseline</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODEL DETAIL -->
+<section id="model" class="shell">
+  <div class="head reveal">
+    <span class="eyebrow">06 — Model Detail</span>
+    <h2>Inside the Ensemble</h2>
+    <p>How the winning pipeline was assembled, and where its artifacts live in the workspace.</p>
+  </div>
+  <div class="model-wrap reveal">
+    <div class="model-card">
+      <div class="algo">Voting<br>Ensemble</div>
+      <div class="algo-sub">Best model · 100% sampling</div>
+      <div class="kv"><span class="k">Job type</span><span class="v">Automated ML</span></div>
+      <div class="kv"><span class="k">Task</span><span class="v">Classification</span></div>
+      <div class="kv"><span class="k">Iterations combined</span><span class="v">21 (0–20)</span></div>
+      <div class="kv"><span class="k">Registered models</span><span class="v">None yet</span></div>
+      <div class="kv"><span class="k">Deploy status</span><span class="v">Not deployed</span></div>
+      <div class="iter-bars" id="iterBars"></div>
+    </div>
+    <div class="model-card">
+      <div class="algo-sub" style="margin-bottom:14px;">Workspace &amp; asset references</div>
+      <div class="kv"><span class="k">Workspace</span><span class="v">ASI / Default</span></div>
+      <div class="kv"><span class="k">Parent job</span><span class="v">clever_coat_y8bb5xdq7j</span></div>
+      <div class="kv"><span class="k">Child run</span><span class="v">upbeat_wall_snc14mwg</span></div>
+      <div class="asset-box"><b>Input:</b> azureml:TitanicAutoML:2</div>
+      <div class="asset-box"><b>Output:</b> azureml:azureml_clever_coat_y8bb5xdq7j_20_output_mlflow_log_model_1626789017:1</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="fmark">CMSDI</div>
+  <p>AI MODEL PROJECT · SUPERVISOR TOUSEED AHMED ABBASI · STUDENT MUHAMMAD ALI<br>
+  AZURE MACHINE LEARNING · AUTOMATED ML · ALL VALUES SOURCED FROM RUN METRICS · COMPILED 15 JUL 2026</p>
+</footer>
+
+<script>
+// ---------- data ----------
+const gauges = [
+  {label:'Accuracy', value:81.816},
+  {label:'AUC Weighted', value:87.709},
+  {label:'F1 Weighted', value:81.438},
+  {label:'Precision Weighted', value:82.113},
+  {label:'Recall Weighted', value:81.816},
+  {label:'Balanced Accuracy', value:79.188},
+];
+
+const metricGroups = [
+  {name:'Accuracy', items:[
+    {name:'Accuracy', value:0.81816},
+    {name:'Balanced accuracy', value:0.79188},
+    {name:'Weighted accuracy', value:0.84034},
+  ]},
+  {name:'AUC', items:[
+    {name:'AUC macro', value:0.87709},
+    {name:'AUC micro', value:0.88765},
+    {name:'AUC weighted', value:0.87709},
+  ]},
+  {name:'Average Precision Score', items:[
+    {name:'Avg precision macro', value:0.87467},
+    {name:'Avg precision micro', value:0.87572},
+    {name:'Avg precision weighted', value:0.88239},
+  ]},
+  {name:'F1 Score', items:[
+    {name:'F1 macro', value:0.79853},
+    {name:'F1 micro', value:0.81816},
+    {name:'F1 weighted', value:0.81438},
+  ]},
+  {name:'Precision & Recall', items:[
+    {name:'Precision macro', value:0.81679},
+    {name:'Precision micro', value:0.81816},
+    {name:'Precision weighted', value:0.82113},
+    {name:'Recall macro', value:0.79188},
+    {name:'Recall micro', value:0.81816},
+    {name:'Recall weighted', value:0.81816},
+  ]},
+  {name:'Other', items:[
+    {name:'Log loss', value:0.45526, lowerBetter:true},
+    {name:'Matthews correlation', value:0.60794},
+    {name:'Norm macro recall', value:0.58377},
+  ]},
+];
+
+// ---------- progress bar ----------
+const progressBar = document.getElementById('progressBar');
+function updateProgress(){
+  const h = document.documentElement;
+  const scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+  progressBar.style.width = scrolled + '%';
+}
+document.addEventListener('scroll', updateProgress);
+
+// ---------- side nav active state + click scroll ----------
+const navButtons = document.querySelectorAll('.sidenav button');
+navButtons.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelector(btn.dataset.target).scrollIntoView({behavior:'smooth'});
+  });
+});
+const sectionIds = ['#hero','#overview','#gauges','#metrics','#confusion','#curves','#model'];
+const sectionEls = sectionIds.map(id=>document.querySelector(id));
+function updateSideNav(){
+  let current = 0;
+  sectionEls.forEach((el,i)=>{
+    if(el && el.getBoundingClientRect().top < window.innerHeight*0.5) current = i;
+  });
+  navButtons.forEach((b,i)=> b.classList.toggle('active', i===current));
+}
+document.addEventListener('scroll', updateSideNav);
+
+// ---------- hero gauge fill on load ----------
+window.addEventListener('load', ()=>{
+  const fill = document.getElementById('heroGaugeFill');
+  const circumference = 2*Math.PI*112;
+  fill.style.strokeDasharray = circumference;
+  requestAnimationFrame(()=>{
+    setTimeout(()=>{
+      fill.style.strokeDashoffset = circumference * (1 - 0.8182);
+    }, 300);
+  });
+});
+
+// ---------- hero 3D tilt on pointer ----------
+const heroFigure = document.getElementById('heroFigure');
+document.querySelector('.hero').addEventListener('mousemove', (e)=>{
+  const r = document.querySelector('.hero').getBoundingClientRect();
+  const x = (e.clientX - r.left)/r.width - 0.5;
+  const y = (e.clientY - r.top)/r.height - 0.5;
+  heroFigure.style.transform = `rotateY(${x*18}deg) rotateX(${-y*18}deg)`;
+});
+document.querySelector('.hero').addEventListener('mouseleave', ()=>{
+  heroFigure.style.transform = 'rotateY(0deg) rotateX(0deg)';
+});
+
+// ---------- build gauge grid ----------
+const gaugeGrid = document.getElementById('gaugeGrid');
+gauges.forEach((g,i)=>{
+  const card = document.createElement('div');
+  card.className = 'gcard reveal';
+  const r = 52, c = 2*Math.PI*r;
+  card.innerHTML = `
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="6"/>
+      <circle class="gc-fill" cx="60" cy="60" r="${r}" fill="none" stroke="url(#gaugeGrad)" stroke-width="6"
+        stroke-linecap="round" transform="rotate(-90 60 60)"
+        stroke-dasharray="${c}" stroke-dashoffset="${c}"/>
+    </svg>
+    <div class="gname">${g.label}</div>
+    <div class="gval">${g.value.toFixed(2)}%</div>
+  `;
+  gaugeGrid.appendChild(card);
+  const fillEl = card.querySelector('.gc-fill');
+  card._fill = ()=>{ fillEl.style.transition='stroke-dashoffset 1.4s cubic-bezier(.16,.84,.44,1)'; fillEl.style.strokeDashoffset = c*(1-g.value/100); };
+});
+
+// ---------- build metric groups ----------
+const metricGroupsEl = document.getElementById('metricGroups');
+metricGroups.forEach(group=>{
+  const wrap = document.createElement('div');
+  wrap.className = 'reveal';
+  const row = document.createElement('div');
+  row.className = 'metric-row';
+  group.items.forEach(m=>{
+    const card = document.createElement('div');
+    card.className = 'mcard';
+    const pct = Math.min(100, m.value*100);
+    card.innerHTML = `
+      <div class="glare"></div>
+      <div class="mname">${m.name}</div>
+      <div class="mval">${m.value.toFixed(5)}</div>
+      <div class="mbar"><i style="width:0%" data-pct="${pct}"></i></div>
+    `;
+    row.appendChild(card);
+    // tilt
+    card.addEventListener('mousemove', (e)=>{
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left)/r.width;
+      const y = (e.clientY - r.top)/r.height;
+      card.style.setProperty('--mx', (x*100)+'%');
+      card.style.setProperty('--my', (y*100)+'%');
+      card.style.transform = `perspective(600px) rotateY(${(x-0.5)*10}deg) rotateX(${-(y-0.5)*10}deg)`;
+    });
+    card.addEventListener('mouseleave', ()=>{ card.style.transform = 'perspective(600px) rotateY(0) rotateX(0)'; });
+  });
+  wrap.innerHTML = `<div class="group-label">${group.name}</div>`;
+  wrap.appendChild(row);
+  metricGroupsEl.appendChild(wrap);
+});
+
+// ---------- iteration bars ----------
+const iterBars = document.getElementById('iterBars');
+const fitTimes = [0.0503676,0.3664568,0.0261062,0.0003,0.0598185,0.0116738,0.0002,0.0611496,0.3289788,0.9996,0.0570545,0.0636180,0.9998,0.0919883,0.011595,0.7929582,0.1150863,0.9999,0.0850853,0.2969589,0.0210853,0.2327910,0.9999,0.3984937,0.9999,0.0539949,0.2124225];
+const norm = fitTimes.slice(0,21);
+const max = Math.max(...norm);
+norm.forEach((v,i)=>{
+  const bar = document.createElement('div');
+  bar.className = 'b';
+  bar.style.setProperty('--h', (v/max*100)+'%');
+  iterBars.appendChild(bar);
+});
+
+// ---------- scroll reveal ----------
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      entry.target.classList.add('in');
+      // trigger gauge fill
+      if(entry.target.classList.contains('gcard') && entry.target._fill) entry.target._fill();
+      // trigger metric bars
+      entry.target.querySelectorAll && entry.target.querySelectorAll('.mbar i').forEach(bar=>{
+        bar.style.width = bar.dataset.pct + '%';
+      });
+      // trigger iter bars height
+      if(entry.target.id === 'model'){
+        document.querySelectorAll('#iterBars .b').forEach(b=>{
+          b.style.transform = `scaleY(1)`;
+          b.style.height = 'var(--h)';
+        });
+      }
+      // trigger curve draw
+      entry.target.querySelectorAll && entry.target.querySelectorAll('path[data-draw]').forEach(path=>{
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len;
+        path.style.transition = 'stroke-dashoffset 1.6s cubic-bezier(.16,.84,.44,1)';
+        requestAnimationFrame(()=> requestAnimationFrame(()=>{ path.style.strokeDashoffset = 0; }));
+      });
+    }
+  });
+}, {threshold:0.2});
+
+document.querySelectorAll('.reveal, .gcard').forEach(el=> io.observe(el));
+
+// ---------- confusion matrix toggle ----------
+const cmButtons = document.querySelectorAll('.cm-toggle button');
+const cmCells = document.querySelectorAll('.cm-cell');
+cmButtons.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    cmButtons.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const mode = btn.dataset.mode;
+    cmCells.forEach(cell=>{
+      const numEl = cell.querySelector('.n');
+      numEl.textContent = mode === 'raw' ? cell.dataset.raw : cell.dataset.pct;
+    });
+  });
+});
+
+// initial calls
+updateProgress();
+updateSideNav();
+</script>
+</body>
+</html>
